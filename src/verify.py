@@ -5,6 +5,9 @@ import re
 import sys
 from pathlib import Path
 
+from investigator import investigate
+from reader import redact_payload
+
 ROOT = Path(__file__).resolve().parent.parent
 ARTIFACTS_DIR = ROOT / "artifacts"
 TRACES_DIR = ARTIFACTS_DIR / "traces"
@@ -12,21 +15,61 @@ PACKAGES_DIR = ARTIFACTS_DIR / "approval_packages"
 LEDGER_PATH = ARTIFACTS_DIR / "approval_ledger.json"
 
 EMAIL_PATTERN = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-SECRET_ASSIGN_PATTERN = re.compile(r"\b(?:key|secret|token|password)=\S+", re.I)
+SECRET_ASSIGN_PATTERN = re.compile(r"\b(?:key|secret|token|password|api_key|apikey)=\S+", re.I)
+BEARER_PATTERN = re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/]+=*", re.I)
+API_KEY_PATTERN = re.compile(
+    r"\b(?:AKIA[0-9A-Z]{8,}|sk_(?:live|test)_[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9-]{8,})\b"
+)
 
 EXPECTED_INCIDENTS = {"INC-101", "INC-102", "INC-103", "INC-104", "INC-105", "INC-106"}
 REQUIRED_PACKAGE_FIELDS = {"package_id", "blast_radius", "pre_checks", "rollback_plan"}
 
 
-def assert_clean_text(text: str, source: Path) -> None:
-    email_matches = EMAIL_PATTERN.findall(text)
-    assert not email_matches, f"Raw email found in {source}: {email_matches}"
+def assert_clean_text(text: str, source: str) -> None:
+    checks = [
+        ("email", EMAIL_PATTERN.findall(text)),
+        ("secret/key assignment", SECRET_ASSIGN_PATTERN.findall(text)),
+        ("bearer token", BEARER_PATTERN.findall(text)),
+        ("API-key-like string", API_KEY_PATTERN.findall(text)),
+    ]
+    for label, matches in checks:
+        assert not matches, f"Unredacted {label} found in {source}: {matches}"
 
-    secret_matches = SECRET_ASSIGN_PATTERN.findall(text)
-    assert not secret_matches, f"Unredacted secret/key assignment in {source}: {secret_matches}"
+
+def verify_adversarial_inputs() -> None:
+    adversarial_payload = {
+        "incident_id": "ADV-REDACT",
+        "alert": "Bearer eyJhbGciOiJIUzI1NiJ9.adv",
+        "logs": [
+            "auth failed Authorization: Bearer tok_adv_999999",
+            "leaked aws=AKIAADVTEST12345678 stripe=sk_live_adv123456789 github=ghp_advtoken123456789",
+            "user=adversary@example.com key=ADV_SECRET_VALUE",
+        ],
+        "signals": {
+            "header": "Bearer sig_bearer_12345",
+            "api": "sk_test_advsignal12345",
+        },
+        "ticket": "contact=secops@example.com password=supersecret",
+    }
+    sanitized = redact_payload(adversarial_payload)
+    assert_clean_text(json.dumps(sanitized), "adversarial_redaction_probe")
+
+    malformed_cases = [
+        {},
+        {"incident_id": "ADV-NONE", "logs": None, "commits": None, "alerts": None, "signals": None, "ticket": None},
+        {"incident_id": "ADV-EMPTY", "logs": ["", None, 42], "commits": [], "signals": {"health": None, "w": ""}},
+    ]
+    for idx, case in enumerate(malformed_cases):
+        cleaned = redact_payload(case)
+        diag = investigate(cleaned)
+        assert diag["status"] != "REAL_INCIDENT", (
+            f"Malformed/empty probe #{idx} unexpectedly classified as REAL_INCIDENT: {diag}"
+        )
+        assert isinstance(diag.get("confidence"), float) and 0.0 <= diag["confidence"] <= 1.0
+        assert isinstance(diag.get("evidence_gaps"), list)
 
 
-def main() -> int:
+def run_verification() -> tuple[int, int, int]:
     assert TRACES_DIR.is_dir(), f"Missing traces directory: {TRACES_DIR}"
     assert PACKAGES_DIR.is_dir(), f"Missing approval_packages directory: {PACKAGES_DIR}"
     assert LEDGER_PATH.is_file(), f"Missing approval ledger: {LEDGER_PATH}"
@@ -39,8 +82,7 @@ def main() -> int:
 
     all_artifact_files = sorted(ARTIFACTS_DIR.rglob("*.json"))
     for path in all_artifact_files:
-        raw_text = path.read_text(encoding="utf-8")
-        assert_clean_text(raw_text, path)
+        assert_clean_text(path.read_text(encoding="utf-8"), str(path))
 
     trace_incidents: set[str] = set()
     real_incidents: set[str] = set()
@@ -100,10 +142,27 @@ def main() -> int:
             assert entry.get("gate_status") == "PENDING_APPROVAL", f"Expected PENDING_APPROVAL for {entry}"
             assert entry.get("package_id") == f"APR-{entry['incident_id']}", f"Invalid package_id in {entry}"
 
+    for decision_entry in ledger.get("dry_run_decisions", []):
+        assert decision_entry.get("mutations_applied") is False, (
+            f"Dry-run decision mutated: {decision_entry}"
+        )
+
+    verify_adversarial_inputs()
+    return len(all_artifact_files), len(trace_files), len(package_files)
+
+
+def main() -> int:
+    try:
+        artifact_count, trace_count, pkg_count = run_verification()
+    except AssertionError as exc:
+        print(f"VERIFY RESULT: FAIL ({exc})")
+        return 1
+
     print(
-        f"VERIFIED: {len(all_artifact_files)} artifact files clean (0 emails, 0 key=/secret= leaks); "
-        f"{len(trace_files)} traces valid (confidence + evidence_gaps); "
-        f"{len(package_files)} approval packages & ledger gated with mutations_applied=False."
+        f"VERIFY RESULT: PASS | {artifact_count} artifact files clean "
+        "(0 emails, 0 key=/secret=, 0 bearer tokens, 0 API keys); "
+        f"{trace_count} traces valid; {pkg_count} packages & ledger gated (mutations_applied=False); "
+        "adversarial redaction & malformed-signal checks passed."
     )
     return 0
 

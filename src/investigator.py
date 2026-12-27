@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 INCOMPLETE_TOKENS = ("INCOMPLETE", "MISSING", "PARTIAL", "CONFLICT", "TRUNCATED")
 HEALTHY_TOKENS = {"HEALTHY", "PASS", "OK"}
 
@@ -8,11 +10,26 @@ def _dedupe_preserve_order(items: list[str]) -> list[str]:
     return list(dict.fromkeys(items))
 
 
-def investigate(fixture: dict) -> dict:
-    logs = fixture.get("logs", [])
-    commits = fixture.get("commits", [])
-    raw_alerts = fixture.get("alerts") or ([fixture["alert"]] if fixture.get("alert") else [])
-    signals = fixture.get("signals", {})
+def _coerce_str_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [str(x) for x in value if x is not None and str(x).strip() != ""]
+
+
+def investigate(fixture: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(fixture, dict):
+        fixture = {}
+
+    incident_id = str(fixture.get("incident_id") or "UNKNOWN")
+    logs = _coerce_str_list(fixture.get("logs"))
+    commits = _coerce_str_list(fixture.get("commits"))
+
+    raw_alerts = _coerce_str_list(fixture.get("alerts"))
+    if not raw_alerts and fixture.get("alert"):
+        raw_alerts = [str(fixture["alert"])]
+
+    raw_signals = fixture.get("signals")
+    signals: dict[str, Any] = raw_signals if isinstance(raw_signals, dict) else {}
 
     unique_logs = _dedupe_preserve_order(logs)
     unique_alerts = _dedupe_preserve_order(raw_alerts)
@@ -28,11 +45,14 @@ def investigate(fixture: dict) -> dict:
         if "healthcheck=PASS" in line or "healthcheck=OK" in line
     ]
     has_healthy_signal = bool(healthy_logs) or any(
-        str(val).upper() in HEALTHY_TOKENS for val in signals.values()
+        str(val).upper() in HEALTHY_TOKENS
+        for val in signals.values()
+        if val is not None
     )
     has_incomplete_signal = any(
         token in str(val).upper()
         for val in signals.values()
+        if val is not None
         for token in INCOMPLETE_TOKENS
     )
     has_conflict = bool(unique_errors) and has_healthy_signal
@@ -98,12 +118,15 @@ def investigate(fixture: dict) -> dict:
         root_cause = "No error entries or failed jobs correlated with alert."
     else:
         status = "REAL_INCIDENT"
-        confidence = min(0.95, round(0.82 + 0.04 * min(len(unique_errors), 2) + (0.04 if commits else 0.0), 2))
+        confidence = min(
+            0.95,
+            round(0.82 + 0.04 * min(len(unique_errors), 2) + (0.04 if commits else 0.0), 2),
+        )
         commit_ref = commits[0] if commits else "unknown"
         root_cause = f"Correlated {unique_errors[0]} with recent commit {commit_ref}."
 
     return {
-        "incident_id": fixture["incident_id"],
+        "incident_id": incident_id,
         "status": status,
         "confidence": float(confidence),
         "root_cause": root_cause,

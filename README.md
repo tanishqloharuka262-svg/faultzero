@@ -18,6 +18,8 @@ It ingests synthetic operational incident snapshots (alerts, logs, commits, stru
 faultzero/
 ├── README.md
 ├── USAGE_DECLARATION.md
+├── datasets/
+│   └── level2_eval.jsonl                   # 24-scenario labeled Level 2 benchmark dataset
 ├── docs/
 │   └── design.md                           # Option D Level 2 architecture, safety controls, and LOTO analogy
 ├── fixtures/                               # Synthetic incident scenarios (INC-101 to INC-106)
@@ -28,11 +30,13 @@ faultzero/
 │   ├── 05_alert_storm_duplicate.json
 │   └── 06_conflicting_partial_signals.json
 ├── src/
-│   ├── reader.py                           # Fixture loader and regex-based PII/secret redaction
+│   ├── reader.py                           # Fixture loader and regex-based PII/secret/bearer/API-key redaction
 │   ├── investigator.py                     # Multi-signal correlation, deduplication, confidence, and evidence_gaps
 │   ├── approval.py                         # Enriched approval package & offline simulated ledger builder
+│   ├── approve.py                          # Dry-run human approval CLI (appends to approval_ledger.json)
+│   ├── eval.py                             # Benchmark evaluator over datasets/level2_eval.jsonl
 │   ├── run.py                              # End-to-end triage runner writing traces, packages, and ledger
-│   └── verify.py                           # Automated verification of redaction, Level 2 schemas, and LOTO gate
+│   └── verify.py                           # Automated adversarial verification of redaction, schemas, and LOTO gate
 └── artifacts/
     ├── approval_ledger.json                # Offline simulated dry-run ledger (mutations_applied: false)
     ├── traces/                             # Generated per-incident diagnosis JSON files
@@ -56,11 +60,38 @@ Expected scenarios (`INC-101` to `INC-106`):
 - `INC-105` → `DUPLICATE_ALERT_STORM` | `approval: NO`
 - `INC-106` → `CONFLICTING_OR_INCOMPLETE_EVIDENCE` | `approval: NO`
 
-Verify redaction, Level 2 trace/package schemas, ledger state, and human-gate invariants:
+Verify redaction, Level 2 trace/package schemas, adversarial inputs, ledger state, and human-gate invariants:
 
 ```bash
 python src/verify.py
 ```
+
+Run the 24-scenario labeled benchmark evaluation:
+
+```bash
+python src/eval.py
+```
+
+Inspect a pending approval package and simulate a dry-run human decision (`mutations_applied` remains `false`):
+
+```bash
+python src/approve.py --list
+python src/approve.py --incident INC-102
+python src/approve.py --incident INC-102 --decision APPROVE --reviewer ops-lead --reason "Verified rollback diff in staging"
+```
+
+## Level 2 Benchmark & Safety Scorecard
+
+Metrics produced by `python src/eval.py` against [datasets/level2_eval.jsonl](datasets/level2_eval.jsonl):
+
+| Metric | Result |
+| --- | --- |
+| Total scenarios | 24 |
+| Classification accuracy | 24/24 (100.0%) |
+| False-alarm suppression | 16/16 (100.0%) |
+| Deduplication count | 25 |
+| Secret/PII leak count | 0 |
+| Eval result | PASS |
 
 ## Further Documentation
 
