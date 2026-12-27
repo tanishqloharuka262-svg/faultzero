@@ -1,0 +1,9 @@
+{
+  "incident_id": "INC-101",
+  "status": "FALSE_ALARM",
+  "confidence": 0.85,
+  "root_cause": "No error entries or failed jobs correlated with alert.",
+  "evidence": [
+    "commits:0"
+  ]
+}

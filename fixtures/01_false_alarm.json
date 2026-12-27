@@ -1,0 +1,12 @@
+{
+  "incident_id": "INC-101",
+  "alert": "pipeline_latency_spike",
+  "logs": [
+    "[INFO] batch_etl completed in 42s (baseline 45s)",
+    "[WARN] transient retry #1 succeeded"
+  ],
+  "commits": [
+    "abc123: docs update"
+  ],
+  "ticket": "Auto-paged on brief jitter; no customer impact."
+}

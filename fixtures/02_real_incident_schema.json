@@ -1,0 +1,11 @@
+{
+  "incident_id": "INC-102",
+  "alert": "warehouse_load_failed",
+  "logs": [
+    "[ERROR] partition_schema_mismatch column=order_total expected=DECIMAL got=STRING"
+  ],
+  "commits": [
+    "def456: change order_total export to string in producer"
+  ],
+  "ticket": "Upstream API key=AKIA_FAKE_SECRET_999 rotated; user=jane@example.com"
+}

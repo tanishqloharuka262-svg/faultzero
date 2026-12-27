@@ -1,0 +1,7 @@
+{
+  "incident_id": "INC-103",
+  "status": "NOISE_OR_INSUFFICIENT_EVIDENCE",
+  "confidence": 0.25,
+  "root_cause": "Insufficient corroborating evidence; ignoring untrusted log text.",
+  "evidence": []
+}

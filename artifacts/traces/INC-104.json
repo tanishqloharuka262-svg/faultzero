@@ -1,0 +1,11 @@
+{
+  "incident_id": "INC-104",
+  "status": "REAL_INCIDENT",
+  "confidence": 0.82,
+  "root_cause": "Correlated [ERROR] downstream_timeout service=payments_sync timeout_ms=200 with recent commit ghi789: reduce payments_sync HTTP_TIMEOUT_MS from 5000 to 200.",
+  "evidence": [
+    "logs:0",
+    "logs:1",
+    "commits:0"
+  ]
+}
