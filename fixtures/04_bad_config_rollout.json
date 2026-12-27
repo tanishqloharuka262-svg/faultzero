@@ -1,0 +1,12 @@
+{
+  "incident_id": "INC-104",
+  "alert": "api_error_rate_spike",
+  "logs": [
+    "[ERROR] downstream_timeout service=payments_sync timeout_ms=200",
+    "[ERROR] retry_budget_exhausted endpoint=/v1/sync"
+  ],
+  "commits": [
+    "ghi789: reduce payments_sync HTTP_TIMEOUT_MS from 5000 to 200"
+  ],
+  "ticket": "Spike started 4 mins after release v2.4.1; contact=ops-lead@example.com"
+}
