@@ -1,11 +1,27 @@
 {
   "incident_id": "INC-104",
   "status": "REAL_INCIDENT",
-  "confidence": 0.82,
+  "confidence": 0.94,
   "root_cause": "Correlated [ERROR] downstream_timeout service=payments_sync timeout_ms=200 with recent commit ghi789: reduce payments_sync HTTP_TIMEOUT_MS from 5000 to 200.",
   "evidence": [
     "logs:0",
     "logs:1",
     "commits:0"
-  ]
+  ],
+  "evidence_gaps": [],
+  "deduplication": {
+    "raw_alerts": 1,
+    "unique_alerts": 1,
+    "duplicate_alerts_removed": 0,
+    "raw_logs": 2,
+    "unique_logs": 2,
+    "duplicate_logs_removed": 0
+  },
+  "signals_evaluated": {
+    "unique_errors": 2,
+    "commits": 1,
+    "structured_signals": 0,
+    "conflict_detected": false,
+    "alert_storm_detected": false
+  }
 }

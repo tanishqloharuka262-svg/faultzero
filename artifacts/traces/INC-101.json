@@ -5,5 +5,21 @@
   "root_cause": "No error entries or failed jobs correlated with alert.",
   "evidence": [
     "commits:0"
-  ]
+  ],
+  "evidence_gaps": [],
+  "deduplication": {
+    "raw_alerts": 1,
+    "unique_alerts": 1,
+    "duplicate_alerts_removed": 0,
+    "raw_logs": 2,
+    "unique_logs": 2,
+    "duplicate_logs_removed": 0
+  },
+  "signals_evaluated": {
+    "unique_errors": 0,
+    "commits": 1,
+    "structured_signals": 0,
+    "conflict_detected": false,
+    "alert_storm_detected": false
+  }
 }

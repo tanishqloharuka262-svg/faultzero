@@ -1,0 +1,60 @@
+{
+  "ledger_version": "2.0",
+  "mode": "OFFLINE_SIMULATED",
+  "mutations_applied": false,
+  "summary": {
+    "total_incidents": 6,
+    "pending_approval": 2,
+    "held_no_mutation": 4
+  },
+  "entries": [
+    {
+      "incident_id": "INC-101",
+      "status": "FALSE_ALARM",
+      "confidence": 0.85,
+      "gate_status": "HELD_NO_MUTATION",
+      "package_id": null,
+      "mutations_applied": false
+    },
+    {
+      "incident_id": "INC-102",
+      "status": "REAL_INCIDENT",
+      "confidence": 0.9,
+      "gate_status": "PENDING_APPROVAL",
+      "package_id": "APR-INC-102",
+      "mutations_applied": false
+    },
+    {
+      "incident_id": "INC-103",
+      "status": "NOISE_OR_INSUFFICIENT_EVIDENCE",
+      "confidence": 0.25,
+      "gate_status": "HELD_NO_MUTATION",
+      "package_id": null,
+      "mutations_applied": false
+    },
+    {
+      "incident_id": "INC-104",
+      "status": "REAL_INCIDENT",
+      "confidence": 0.94,
+      "gate_status": "PENDING_APPROVAL",
+      "package_id": "APR-INC-104",
+      "mutations_applied": false
+    },
+    {
+      "incident_id": "INC-105",
+      "status": "DUPLICATE_ALERT_STORM",
+      "confidence": 0.8,
+      "gate_status": "HELD_NO_MUTATION",
+      "package_id": null,
+      "mutations_applied": false
+    },
+    {
+      "incident_id": "INC-106",
+      "status": "CONFLICTING_OR_INCOMPLETE_EVIDENCE",
+      "confidence": 0.35,
+      "gate_status": "HELD_NO_MUTATION",
+      "package_id": null,
+      "mutations_applied": false
+    }
+  ]
+}

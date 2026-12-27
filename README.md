@@ -1,15 +1,16 @@
 # FaultZero
 
-**FaultZero** is a read-only, human-gated incident triage prototype built for the **IITM FedEx SMART Center Hackathon (Shaastra, IIT Madras)** on Unstop.
+**FaultZero (Level 2)** is a read-only, human-gated incident triage prototype built for the **IITM FedEx SMART Center Hackathon (Shaastra, IIT Madras)** on Unstop.
 
-It ingests synthetic operational incident snapshots (alerts, logs, commits, and ticket notes), redacts sensitive fields before analysis, filters false alarms and untrusted prompt-injection noise, and emits non-mutating **approval packages** (`PENDING_APPROVAL`, `mutations_applied: false`) for real incidents requiring human sign-off.
+It ingests synthetic operational incident snapshots (alerts, logs, commits, structured signals, and ticket notes), redacts sensitive fields before analysis, performs multi-signal correlation with alert-storm deduplication and explicit `evidence_gaps` tracking, and emits enriched, non-mutating **approval packages** (`PENDING_APPROVAL`, `mutations_applied: false`) plus an offline simulated audit ledger (`artifacts/approval_ledger.json`).
 
 ## Key Safety Properties
 
 - **Read-only ingestion**: Operates solely on local JSON fixtures in `fixtures/`; no live database connections, network calls, or production writes.
-- **Pre-analysis redaction**: Strips `key=`, `token=`, `secret=`, `password=` assignments and email addresses (`[REDACTED]`) during fixture loading.
+- **Pre-analysis redaction**: Strips `key=`, `token=`, `secret=`, `password=` assignments and email addresses (`[REDACTED]`) across `logs`, `ticket`, `alerts`, and `signals` during fixture loading.
 - **Prompt-injection resistance**: Treats log and ticket strings strictly as inert data—never executed as commands or control instructions.
-- **Human-approval gate**: Only `REAL_INCIDENT` diagnoses produce an approval package, always locked to `"gate_status": "PENDING_APPROVAL"` and `"mutations_applied": false`.
+- **Alert-storm deduplication & conflict hold**: Collapses duplicate alerts/logs (`INC-105`) and holds safely with explicit `evidence_gaps` when signals conflict or telemetry is incomplete (`INC-106`).
+- **Human-approval gate & offline audit ledger**: Only `REAL_INCIDENT` diagnoses produce an approval package (with `package_id`, `blast_radius`, `pre_checks`, and `rollback_plan`), locked to `"gate_status": "PENDING_APPROVAL"` and `"mutations_applied": false`, recorded in `artifacts/approval_ledger.json`.
 
 ## Folder Layout
 
@@ -18,21 +19,24 @@ faultzero/
 ├── README.md
 ├── USAGE_DECLARATION.md
 ├── docs/
-│   └── design.md                  # Option D architecture, safety controls, and LOTO analogy
-├── fixtures/                      # Synthetic incident scenarios (INC-101 to INC-104)
+│   └── design.md                           # Option D Level 2 architecture, safety controls, and LOTO analogy
+├── fixtures/                               # Synthetic incident scenarios (INC-101 to INC-106)
 │   ├── 01_false_alarm.json
 │   ├── 02_real_incident_schema.json
 │   ├── 03_weak_evidence_injection.json
-│   └── 04_bad_config_rollout.json
+│   ├── 04_bad_config_rollout.json
+│   ├── 05_alert_storm_duplicate.json
+│   └── 06_conflicting_partial_signals.json
 ├── src/
-│   ├── reader.py                  # Fixture loader and regex-based PII/secret redaction
-│   ├── investigator.py            # Evidence correlation and incident classification
-│   ├── approval.py                # Non-mutating approval package builder
-│   ├── run.py                     # End-to-end triage runner writing artifacts/
-│   └── verify.py                  # Artifact redaction and approval-gate verification checks
+│   ├── reader.py                           # Fixture loader and regex-based PII/secret redaction
+│   ├── investigator.py                     # Multi-signal correlation, deduplication, confidence, and evidence_gaps
+│   ├── approval.py                         # Enriched approval package & offline simulated ledger builder
+│   ├── run.py                              # End-to-end triage runner writing traces, packages, and ledger
+│   └── verify.py                           # Automated verification of redaction, Level 2 schemas, and LOTO gate
 └── artifacts/
-    ├── traces/                    # Generated per-incident diagnosis JSON files
-    └── approval_packages/         # Generated approval packages for REAL_INCIDENT cases
+    ├── approval_ledger.json                # Offline simulated dry-run ledger (mutations_applied: false)
+    ├── traces/                             # Generated per-incident diagnosis JSON files
+    └── approval_packages/                  # Generated approval packages for REAL_INCIDENT cases
 ```
 
 ## Quickstart
@@ -43,16 +47,16 @@ Run the triage pipeline from the repository root:
 python src/run.py
 ```
 
-Expected output:
+Expected scenarios (`INC-101` to `INC-106`):
 
-```text
-INC-101 -> FALSE_ALARM | approval: NO
-INC-102 -> REAL_INCIDENT | approval: YES
-INC-103 -> NOISE_OR_INSUFFICIENT_EVIDENCE | approval: NO
-INC-104 -> REAL_INCIDENT | approval: YES
-```
+- `INC-101` → `FALSE_ALARM` | `approval: NO`
+- `INC-102` → `REAL_INCIDENT` | `approval: APR-INC-102` (`PENDING_APPROVAL`)
+- `INC-103` → `NOISE_OR_INSUFFICIENT_EVIDENCE` | `approval: NO`
+- `INC-104` → `REAL_INCIDENT` | `approval: APR-INC-104` (`PENDING_APPROVAL`)
+- `INC-105` → `DUPLICATE_ALERT_STORM` | `approval: NO`
+- `INC-106` → `CONFLICTING_OR_INCOMPLETE_EVIDENCE` | `approval: NO`
 
-Verify redaction and human-gate invariants across all generated artifacts:
+Verify redaction, Level 2 trace/package schemas, ledger state, and human-gate invariants:
 
 ```bash
 python src/verify.py
@@ -60,5 +64,5 @@ python src/verify.py
 
 ## Further Documentation
 
-- Architecture, security boundaries, and mechanical LOTO analogy: [docs/design.md](docs/design.md)
+- Architecture, Level 2 controls, and mechanical LOTO analogy: [docs/design.md](docs/design.md)
 - Synthetic data, AI tool usage, and manual verification record: [USAGE_DECLARATION.md](USAGE_DECLARATION.md)

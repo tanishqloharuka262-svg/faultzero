@@ -1,0 +1,28 @@
+{
+  "incident_id": "INC-105",
+  "status": "DUPLICATE_ALERT_STORM",
+  "confidence": 0.8,
+  "root_cause": "Deduplicated 4 duplicate alerts and 3 duplicate log entries; no unique ERROR evidence.",
+  "evidence": [
+    "signals:storm_window_sec",
+    "signals:consumer_state"
+  ],
+  "evidence_gaps": [
+    "No unique ERROR entries or correlated commits after deduplicating alert storm."
+  ],
+  "deduplication": {
+    "raw_alerts": 5,
+    "unique_alerts": 1,
+    "duplicate_alerts_removed": 4,
+    "raw_logs": 4,
+    "unique_logs": 1,
+    "duplicate_logs_removed": 3
+  },
+  "signals_evaluated": {
+    "unique_errors": 0,
+    "commits": 0,
+    "structured_signals": 2,
+    "conflict_detected": false,
+    "alert_storm_detected": true
+  }
+}

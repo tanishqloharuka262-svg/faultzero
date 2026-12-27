@@ -1,10 +1,19 @@
 {
+  "package_id": "APR-INC-104",
   "incident_id": "INC-104",
   "gate_status": "PENDING_APPROVAL",
   "mutations_applied": false,
+  "confidence": 0.94,
+  "blast_radius": "Scoped to the single service/pipeline identified in correlated evidence; no shared cluster or production database state modified.",
+  "pre_checks": [
+    "Confirm no active maintenance window or concurrent deployment is in flight.",
+    "Verify proposed revert or config rollback in a non-prod dry-run environment.",
+    "Capture baseline error rate, latency, and queue depth before sign-off."
+  ],
   "proposed_fix": "Stage a revert or config rollback and verify in non-prod before release.",
   "risks": "Brief backlog delay while queued jobs wait for human approval.",
   "impact": "Scoped to affected pipeline/service; no automatic production changes.",
   "validation": "Run dry-run check and row/error-rate comparison before sign-off.",
-  "rollback": "Restore previous release artifact or config snapshot if verification fails."
+  "rollback": "Restore previous release artifact or config snapshot if verification fails.",
+  "rollback_plan": "If post-approval verification fails, restore the prior release artifact or config snapshot and re-run smoke checks before resuming traffic."
 }

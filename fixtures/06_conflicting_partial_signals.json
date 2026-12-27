@@ -1,0 +1,16 @@
+{
+  "incident_id": "INC-106",
+  "alert": "checkout_latency_and_db_health_mismatch",
+  "logs": [
+    "[ERROR] checkout_gateway timeout_partial region=ap-south-1",
+    "[INFO] checkout_gateway healthcheck=PASS error_rate=0.0% region=ap-south-1"
+  ],
+  "commits": [],
+  "signals": {
+    "primary_health": "HEALTHY",
+    "error_telemetry": "PARTIAL_CONFLICT",
+    "deploy_log": "MISSING",
+    "trace_sampling": "INCOMPLETE"
+  },
+  "ticket": "Conflicting telemetry between edge probe and core healthcheck; deploy history unavailable. secret=FAKE_SECRET_106 contact=triage@example.com"
+}

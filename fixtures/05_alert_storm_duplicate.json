@@ -1,0 +1,23 @@
+{
+  "incident_id": "INC-105",
+  "alert": "kafka_consumer_lag_spike",
+  "alerts": [
+    "kafka_consumer_lag_spike",
+    "kafka_consumer_lag_spike",
+    "kafka_consumer_lag_spike",
+    "kafka_consumer_lag_spike",
+    "kafka_consumer_lag_spike"
+  ],
+  "logs": [
+    "[WARN] consumer_lag_spike partition=3 transient_rebalance",
+    "[WARN] consumer_lag_spike partition=3 transient_rebalance",
+    "[WARN] consumer_lag_spike partition=3 transient_rebalance",
+    "[WARN] consumer_lag_spike partition=3 transient_rebalance"
+  ],
+  "commits": [],
+  "signals": {
+    "storm_window_sec": 60,
+    "consumer_state": "REBALANCED_OK"
+  },
+  "ticket": "Alert storm: 5 duplicate pages from consumer rebalance; oncall=oncall-lead@example.com"
+}

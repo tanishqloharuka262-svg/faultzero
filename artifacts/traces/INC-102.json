@@ -1,10 +1,26 @@
 {
   "incident_id": "INC-102",
   "status": "REAL_INCIDENT",
-  "confidence": 0.82,
+  "confidence": 0.9,
   "root_cause": "Correlated [ERROR] partition_schema_mismatch column=order_total expected=DECIMAL got=STRING with recent commit def456: change order_total export to string in producer.",
   "evidence": [
     "logs:0",
     "commits:0"
-  ]
+  ],
+  "evidence_gaps": [],
+  "deduplication": {
+    "raw_alerts": 1,
+    "unique_alerts": 1,
+    "duplicate_alerts_removed": 0,
+    "raw_logs": 1,
+    "unique_logs": 1,
+    "duplicate_logs_removed": 0
+  },
+  "signals_evaluated": {
+    "unique_errors": 1,
+    "commits": 1,
+    "structured_signals": 0,
+    "conflict_detected": false,
+    "alert_storm_detected": false
+  }
 }

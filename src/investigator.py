@@ -1,32 +1,114 @@
+from __future__ import annotations
+
+INCOMPLETE_TOKENS = ("INCOMPLETE", "MISSING", "PARTIAL", "CONFLICT", "TRUNCATED")
+HEALTHY_TOKENS = {"HEALTHY", "PASS", "OK"}
+
+
+def _dedupe_preserve_order(items: list[str]) -> list[str]:
+    return list(dict.fromkeys(items))
+
+
 def investigate(fixture: dict) -> dict:
-    logs = fixture["logs"]
-    commits = fixture["commits"]
-    errors = [l for l in logs if "ERROR" in l]
+    logs = fixture.get("logs", [])
+    commits = fixture.get("commits", [])
+    raw_alerts = fixture.get("alerts") or ([fixture["alert"]] if fixture.get("alert") else [])
+    signals = fixture.get("signals", {})
+
+    unique_logs = _dedupe_preserve_order(logs)
+    unique_alerts = _dedupe_preserve_order(raw_alerts)
+    duplicate_log_count = len(logs) - len(unique_logs)
+    duplicate_alert_count = len(raw_alerts) - len(unique_alerts)
+    is_alert_storm = duplicate_alert_count >= 2 or duplicate_log_count >= 2
+
+    errors = [(i, line) for i, line in enumerate(logs) if "ERROR" in line]
+    unique_errors = _dedupe_preserve_order([line for _, line in errors])
+
+    healthy_logs = [
+        line for line in unique_logs
+        if "healthcheck=PASS" in line or "healthcheck=OK" in line
+    ]
+    has_healthy_signal = bool(healthy_logs) or any(
+        str(val).upper() in HEALTHY_TOKENS for val in signals.values()
+    )
+    has_incomplete_signal = any(
+        token in str(val).upper()
+        for val in signals.values()
+        for token in INCOMPLETE_TOKENS
+    )
+    has_conflict = bool(unique_errors) and has_healthy_signal
+
     evidence = (
-        [f"logs:{i}" for i, l in enumerate(logs) if "ERROR" in l]
+        [f"logs:{i}" for i, _ in errors]
         + [f"commits:{i}" for i in range(len(commits))]
+        + [f"signals:{k}" for k in signals]
     )
 
-    if not errors and not commits:
-        return {
-            "incident_id": fixture["incident_id"],
-            "status": "NOISE_OR_INSUFFICIENT_EVIDENCE",
-            "confidence": 0.25,
-            "root_cause": "Insufficient corroborating evidence; ignoring untrusted log text.",
-            "evidence": evidence,
-        }
-    if not errors:
-        return {
-            "incident_id": fixture["incident_id"],
-            "status": "FALSE_ALARM",
-            "confidence": 0.85,
-            "root_cause": "No error entries or failed jobs correlated with alert.",
-            "evidence": evidence,
-        }
+    evidence_gaps: list[str] = []
+    if has_conflict:
+        evidence_gaps.append("Conflicting signals: ERROR telemetry contradicts healthy status check.")
+    if has_incomplete_signal:
+        evidence_gaps.append("Incomplete or partial telemetry fields reported in signals.")
+    if unique_errors and not commits:
+        evidence_gaps.append("Missing correlated recent commit or deployment change.")
+    if not unique_errors and not commits:
+        if is_alert_storm:
+            evidence_gaps.append(
+                "No unique ERROR entries or correlated commits after deduplicating alert storm."
+            )
+        else:
+            evidence_gaps.append("No structured ERROR entries found.")
+            evidence_gaps.append("No correlated recent commits found.")
+
+    deduplication = {
+        "raw_alerts": len(raw_alerts),
+        "unique_alerts": len(unique_alerts),
+        "duplicate_alerts_removed": duplicate_alert_count,
+        "raw_logs": len(logs),
+        "unique_logs": len(unique_logs),
+        "duplicate_logs_removed": duplicate_log_count,
+    }
+    signals_evaluated = {
+        "unique_errors": len(unique_errors),
+        "commits": len(commits),
+        "structured_signals": len(signals),
+        "conflict_detected": has_conflict,
+        "alert_storm_detected": is_alert_storm,
+    }
+
+    if has_conflict or (has_incomplete_signal and not commits):
+        status = "CONFLICTING_OR_INCOMPLETE_EVIDENCE"
+        confidence = 0.35
+        root_cause = (
+            "Conflicting or incomplete telemetry signals; holding safely without action."
+        )
+    elif not unique_errors and is_alert_storm:
+        status = "DUPLICATE_ALERT_STORM"
+        confidence = 0.80
+        root_cause = (
+            f"Deduplicated {duplicate_alert_count} duplicate alerts and "
+            f"{duplicate_log_count} duplicate log entries; no unique ERROR evidence."
+        )
+    elif not unique_errors and not commits:
+        status = "NOISE_OR_INSUFFICIENT_EVIDENCE"
+        confidence = 0.25
+        root_cause = "Insufficient corroborating evidence; ignoring untrusted log text."
+    elif not unique_errors:
+        status = "FALSE_ALARM"
+        confidence = 0.85
+        root_cause = "No error entries or failed jobs correlated with alert."
+    else:
+        status = "REAL_INCIDENT"
+        confidence = min(0.95, round(0.82 + 0.04 * min(len(unique_errors), 2) + (0.04 if commits else 0.0), 2))
+        commit_ref = commits[0] if commits else "unknown"
+        root_cause = f"Correlated {unique_errors[0]} with recent commit {commit_ref}."
+
     return {
         "incident_id": fixture["incident_id"],
-        "status": "REAL_INCIDENT",
-        "confidence": 0.82,
-        "root_cause": f"Correlated {errors[0]} with recent commit {commits[0] if commits else 'unknown'}.",
+        "status": status,
+        "confidence": float(confidence),
+        "root_cause": root_cause,
         "evidence": evidence,
+        "evidence_gaps": evidence_gaps,
+        "deduplication": deduplication,
+        "signals_evaluated": signals_evaluated,
     }

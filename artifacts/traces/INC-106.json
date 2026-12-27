@@ -1,0 +1,33 @@
+{
+  "incident_id": "INC-106",
+  "status": "CONFLICTING_OR_INCOMPLETE_EVIDENCE",
+  "confidence": 0.35,
+  "root_cause": "Conflicting or incomplete telemetry signals; holding safely without action.",
+  "evidence": [
+    "logs:0",
+    "signals:primary_health",
+    "signals:error_telemetry",
+    "signals:deploy_log",
+    "signals:trace_sampling"
+  ],
+  "evidence_gaps": [
+    "Conflicting signals: ERROR telemetry contradicts healthy status check.",
+    "Incomplete or partial telemetry fields reported in signals.",
+    "Missing correlated recent commit or deployment change."
+  ],
+  "deduplication": {
+    "raw_alerts": 1,
+    "unique_alerts": 1,
+    "duplicate_alerts_removed": 0,
+    "raw_logs": 2,
+    "unique_logs": 2,
+    "duplicate_logs_removed": 0
+  },
+  "signals_evaluated": {
+    "unique_errors": 1,
+    "commits": 0,
+    "structured_signals": 4,
+    "conflict_detected": true,
+    "alert_storm_detected": false
+  }
+}
