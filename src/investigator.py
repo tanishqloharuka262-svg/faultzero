@@ -1,9 +1,26 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 INCOMPLETE_TOKENS = ("INCOMPLETE", "MISSING", "PARTIAL", "CONFLICT", "TRUNCATED")
 HEALTHY_TOKENS = {"HEALTHY", "PASS", "OK"}
+
+_TIMESTAMP_PREFIX = (
+    r"(?:\[?(?:"
+    r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?"
+    r"|\d{2}:\d{2}:\d{2}(?:[.,]\d+)?"
+    r")\]?\s+)?"
+)
+_ERROR_LEVEL_RE = re.compile(
+    rf"^\s*{_TIMESTAMP_PREFIX}(?:\[(ERROR|FATAL|CRITICAL)\]|(ERROR|FATAL|CRITICAL)(?=$|[\s:]))",
+    re.I,
+)
+
+
+def is_error_log(line: str) -> bool:
+    """Return True only when a log line's leading level is ERROR, FATAL, or CRITICAL."""
+    return bool(_ERROR_LEVEL_RE.match(line))
 
 
 def _dedupe_preserve_order(items: list[str]) -> list[str]:
@@ -37,7 +54,7 @@ def investigate(fixture: dict[str, Any]) -> dict[str, Any]:
     duplicate_alert_count = len(raw_alerts) - len(unique_alerts)
     is_alert_storm = duplicate_alert_count >= 2 or duplicate_log_count >= 2
 
-    errors = [(i, line) for i, line in enumerate(logs) if "ERROR" in line]
+    errors = [(i, line) for i, line in enumerate(logs) if is_error_log(line)]
     unique_errors = _dedupe_preserve_order([line for _, line in errors])
 
     healthy_logs = [
@@ -101,6 +118,12 @@ def investigate(fixture: dict[str, Any]) -> dict[str, Any]:
         root_cause = (
             "Conflicting or incomplete telemetry signals; holding safely without action."
         )
+    elif unique_errors and not commits:
+        status = "CONFLICTING_OR_INCOMPLETE_EVIDENCE"
+        confidence = 0.40
+        root_cause = (
+            "Error logs detected with no correlated commit; a human must investigate before any action."
+        )
     elif not unique_errors and is_alert_storm:
         status = "DUPLICATE_ALERT_STORM"
         confidence = 0.80
@@ -122,8 +145,7 @@ def investigate(fixture: dict[str, Any]) -> dict[str, Any]:
             0.95,
             round(0.82 + 0.04 * min(len(unique_errors), 2) + (0.04 if commits else 0.0), 2),
         )
-        commit_ref = commits[0] if commits else "unknown"
-        root_cause = f"Correlated {unique_errors[0]} with recent commit {commit_ref}."
+        root_cause = f"Correlated {unique_errors[0]} with recent commit {commits[0]}."
 
     return {
         "incident_id": incident_id,

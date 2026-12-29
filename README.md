@@ -7,10 +7,10 @@ It ingests synthetic operational incident snapshots (alerts, logs, commits, stru
 ## Key Safety Properties
 
 - **Read-only ingestion**: Operates solely on local JSON fixtures in `fixtures/`; no live database connections, network calls, or production writes.
-- **Pre-analysis redaction**: Strips `key=`, `token=`, `secret=`, `password=` assignments and email addresses (`[REDACTED]`) across `logs`, `ticket`, `alerts`, and `signals` during fixture loading.
-- **Prompt-injection resistance**: Treats log and ticket strings strictly as inert data—never executed as commands or control instructions.
+- **Pre-analysis redaction**: Strips `key=` / prefixed names (`DB_PASSWORD=x`, `client_secret=x`), `password: x`, JSON-style `"password": "x"`, URL passwords (`postgres://user:pass@host`), Bearer tokens, API-key-like strings, and email addresses (`[REDACTED]`) across `logs`, `ticket`, `alerts`, and nested dicts/lists inside `signals`.
+- **Prompt-injection resistance & log-level error gating**: Treats log and ticket strings strictly as inert data, only recognizes `ERROR`/`FATAL`/`CRITICAL` log levels at line start (optionally after a timestamp), and holds error logs without correlated commits as `CONFLICTING_OR_INCOMPLETE_EVIDENCE` (`conf=0.40`, human investigation required).
 - **Alert-storm deduplication & conflict hold**: Collapses duplicate alerts/logs (`INC-105`) and holds safely with explicit `evidence_gaps` when signals conflict or telemetry is incomplete (`INC-106`).
-- **Human-approval gate & offline audit ledger**: Only `REAL_INCIDENT` diagnoses produce an approval package (with `package_id`, `blast_radius`, `pre_checks`, and `rollback_plan`), locked to `"gate_status": "PENDING_APPROVAL"` and `"mutations_applied": false`, recorded in `artifacts/approval_ledger.json`.
+- **Human-approval gate & offline audit ledger**: Only `REAL_INCIDENT` diagnoses produce an approval package (with `package_id`, `blast_radius`, `pre_checks`, and `rollback_plan`), locked to `"gate_status": "PENDING_APPROVAL"` and `"mutations_applied": false`, recorded in `artifacts/approval_ledger.json` (preserving prior `dry_run_decisions` across `run.py` runs).
 
 ## Folder Layout
 
@@ -19,7 +19,7 @@ faultzero/
 ├── README.md
 ├── USAGE_DECLARATION.md
 ├── datasets/
-│   └── level2_eval.jsonl                   # 24-scenario labeled Level 2 benchmark dataset
+│   └── level2_eval.jsonl                   # 28-scenario labeled Level 2 benchmark dataset
 ├── docs/
 │   └── design.md                           # Option D Level 2 architecture, safety controls, and LOTO analogy
 ├── fixtures/                               # Synthetic incident scenarios (INC-101 to INC-106)
@@ -66,7 +66,7 @@ Verify redaction, Level 2 trace/package schemas, adversarial inputs, ledger stat
 python src/verify.py
 ```
 
-Run the 24-scenario labeled benchmark evaluation:
+Run the 28-scenario labeled benchmark evaluation:
 
 ```bash
 python src/eval.py
@@ -86,12 +86,14 @@ Metrics produced by `python src/eval.py` against [datasets/level2_eval.jsonl](da
 
 | Metric | Result |
 | --- | --- |
-| Total scenarios | 24 |
-| Classification accuracy | 24/24 (100.0%) |
-| False-alarm suppression | 16/16 (100.0%) |
+| Total scenarios | 28 |
+| Classification accuracy | 28/28 (100.0%) |
+| False-alarm suppression | 19/19 (100.0%) |
 | Deduplication count | 25 |
 | Secret/PII leak count | 0 |
 | Eval result | PASS |
+
+**Known limitation:** commits are not yet checked for relevance to the error.
 
 ## Further Documentation
 

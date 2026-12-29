@@ -18,12 +18,13 @@ No real production logs, customer PII, proprietary FedEx/IITM data, or live cred
 
 ## 2. AI Tools Used
 
-- **AI Coding Assistant (Antigravity / Gemini)**: Used to assist with drafting documentation (`README.md`, `docs/design.md`, `USAGE_DECLARATION.md`), designing Level 2 triage/approval schemas, and updating `src/verify.py` under human review and constraints.
-- All runtime execution in FaultZero itself (`src/reader.py`, `src/investigator.py`, `src/approval.py`, `src/run.py`, `src/verify.py`) is deterministic local Python with zero external LLM API calls or autonomous execution capabilities.
+- **Claude**: Used for code review (identifying edge cases in log-level error detection, no-commit error handling, extended secret/URL/nested redaction, and `dry_run_decisions` ledger preservation).
+- **Antigravity**: Used to implement the code fixes, adversarial verification probes, benchmark additions, and documentation updates under human review and constraints.
+- All runtime execution in FaultZero itself (`src/reader.py`, `src/investigator.py`, `src/approval.py`, `src/approve.py`, `src/run.py`, `src/eval.py`, `src/verify.py`) is deterministic standard-library Python with zero external dependencies, network calls, or LLM calls.
 
 ## 3. Manual Verification
 
-The following invariants were verified after Level 2 edits by running `python src/run.py` and `python src/verify.py`:
+The following invariants were verified after final edits by running `python src/run.py`, `python src/verify.py`, and `python src/eval.py`:
 
 1. **All 6 scenarios processed (`python src/run.py`)**:
    - `INC-101` → `FALSE_ALARM` (`approval: NO`)
@@ -32,8 +33,16 @@ The following invariants were verified after Level 2 edits by running `python sr
    - `INC-104` → `REAL_INCIDENT` (`approval: APR-INC-104`)
    - `INC-105` → `DUPLICATE_ALERT_STORM` (`approval: NO`)
    - `INC-106` → `CONFLICTING_OR_INCOMPLETE_EVIDENCE` (`approval: NO`)
-2. **Automated Level 2 audit (`python src/verify.py`)**:
-   - Verified zero raw email addresses and zero `key=`/`secret=`/`token=`/`password=` assignments across all files in `artifacts/` (traces, approval packages, and `approval_ledger.json`).
-   - Verified every trace has a numeric `confidence` in `[0.0, 1.0]` and a valid `evidence_gaps` list (with non-empty `evidence_gaps` on `INC-106`).
-   - Verified every approval package contains `package_id`, `blast_radius`, `pre_checks`, and `rollback_plan`, with `"gate_status": "PENDING_APPROVAL"` and `"mutations_applied": false`.
-   - Verified `artifacts/approval_ledger.json` operates in `"OFFLINE_SIMULATED"` mode with `"mutations_applied": false` globally and on every entry.
+   - Existing `dry_run_decisions` in `artifacts/approval_ledger.json` are preserved across `run.py` rewrites.
+2. **Automated adversarial & schema audit (`python src/verify.py`)**:
+   - Verified zero leaks across all files in `artifacts/` (emails, `key=`/`DB_PASSWORD=`/`client_secret=` assignments, `password: x`, JSON `"password": "x"`, `postgres://user:pass@host` URL passwords, Bearer tokens, and API-key-like strings) while ensuring already-`[REDACTED]` text is not falsely flagged.
+   - Verified recursive redaction across nested dicts and lists inside `signals`.
+   - Verified log-level error detection (`ERROR`, `FATAL`, `CRITICAL` at line start/after timestamp only), no-commit error holding (`CONFLICTING_OR_INCOMPLETE_EVIDENCE`, `0.40`), malformed/empty signal handling, and `mutations_applied: false` everywhere.
+3. **28-scenario labeled benchmark (`python src/eval.py`)**:
+   - Total scenarios: `28`
+   - Classification accuracy: `28/28 (100.0%)`
+   - False-alarm suppression: `19/19 (100.0%)`
+   - Deduplication count: `25`
+   - Secret/PII leak count: `0`
+
+**Known limitation:** commits are not yet checked for relevance to the error.

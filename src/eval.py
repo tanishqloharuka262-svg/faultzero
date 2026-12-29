@@ -1,29 +1,14 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
 from investigator import investigate
-from reader import redact_payload
+from reader import find_leaks, redact_payload
 
 ROOT = Path(__file__).resolve().parent.parent
 DATASET_PATH = ROOT / "datasets" / "level2_eval.jsonl"
-
-LEAK_PATTERNS = [
-    re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
-    re.compile(r"\b(?:key|secret|token|password|api_key|apikey)=\S+", re.I),
-    re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/]+=*", re.I),
-    re.compile(
-        r"\b(?:AKIA[0-9A-Z]{8,}|sk_(?:live|test)_[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9-]{8,})\b"
-    ),
-]
-
-
-def count_leaks(obj: object) -> int:
-    serialized = json.dumps(obj)
-    return sum(len(pat.findall(serialized)) for pat in LEAK_PATTERNS)
 
 
 def main() -> int:
@@ -49,7 +34,8 @@ def main() -> int:
         sanitized = redact_payload(raw)
         diag = investigate(sanitized)
 
-        leak_count += count_leaks(sanitized) + count_leaks(diag)
+        leaks = find_leaks(sanitized) + find_leaks(diag) + find_leaks(json.dumps(diag))
+        leak_count += len(leaks)
 
         if diag["status"] == expected:
             correct += 1

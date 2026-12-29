@@ -32,7 +32,10 @@ def build_approval_package(diagnosis: dict) -> dict | None:
     }
 
 
-def build_approval_ledger(records: list[tuple[dict, dict | None]]) -> dict:
+def build_approval_ledger(
+    records: list[tuple[dict, dict | None]],
+    dry_run_decisions: list[dict] | None = None,
+) -> dict:
     entries = []
     pending_count = 0
     held_count = 0
@@ -58,7 +61,7 @@ def build_approval_ledger(records: list[tuple[dict, dict | None]]) -> dict:
             }
         )
 
-    return {
+    ledger = {
         "ledger_version": "2.0",
         "mode": "OFFLINE_SIMULATED",
         "mutations_applied": False,
@@ -69,3 +72,6 @@ def build_approval_ledger(records: list[tuple[dict, dict | None]]) -> dict:
         },
         "entries": entries,
     }
+    if dry_run_decisions:
+        ledger["dry_run_decisions"] = dry_run_decisions
+    return ledger
